@@ -29,5 +29,18 @@ class VisualizerTests(unittest.TestCase):
         finally:
             Path(outpath).unlink(missing_ok=True)
 
+    def test_generate_html_escapes_script_close_tag(self) -> None:
+        graph = WorkGraph.from_file(FIXTURES / "sample-backlog.json")
+        graph.nodes[0]["title"] = "Breakout </script><script>alert(1)</script>"
+        html = generate_html_viewer(graph)
+        self.assertNotIn("</script><script>alert(1)", html)
+        self.assertIn("<\\/script><script>alert(1)<\\/script>", html)
+
+    def test_serve_visualizer_defaults_to_loopback(self) -> None:
+        import inspect
+        from graph_backlog.visualizer import serve_visualizer
+        sig = inspect.signature(serve_visualizer)
+        self.assertEqual(sig.parameters["host"].default, "127.0.0.1")
+
 if __name__ == "__main__":
     unittest.main()
