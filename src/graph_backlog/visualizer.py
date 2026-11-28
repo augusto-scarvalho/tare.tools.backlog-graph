@@ -3787,31 +3787,36 @@ SIGNAL_HTML_TEMPLATE = """<!DOCTYPE html>
 </body>
 </html>"""
 
+def _embed_json(raw: str) -> str:
+    """Prevent embedded JSON strings from closing the enclosing <script> tag."""
+    return raw.replace("</", "<\\/").replace("<!--", "<\\!--")
+
+
 def generate_html_viewer(graph: WorkGraph, output_path: str | Path | None = None) -> str:
     """Generate standalone self-contained SIGNAL HTML visualizer for the graph."""
-    graph_json = json.dumps(stable_dict(graph.to_dict()), ensure_ascii=False)
+    graph_json = _embed_json(json.dumps(stable_dict(graph.to_dict()), ensure_ascii=False))
     
     fixtures_dir = Path(__file__).resolve().parent.parent.parent / "fixtures"
     
     transmedia_json = "{}"
     transmedia_path = fixtures_dir / "transmedia-book-comic-film-backlog.json"
     if transmedia_path.exists():
-        transmedia_json = transmedia_path.read_text(encoding="utf-8").strip()
+        transmedia_json = _embed_json(transmedia_path.read_text(encoding="utf-8").strip())
 
     saas_json = "{}"
     saas_path = fixtures_dir / "saas-backlog.json"
     if saas_path.exists():
-        saas_json = saas_path.read_text(encoding="utf-8").strip()
+        saas_json = _embed_json(saas_path.read_text(encoding="utf-8").strip())
         
     rag_json = "{}"
     rag_path = fixtures_dir / "crm-rag-chatbot-backlog.json"
     if rag_path.exists():
-        rag_json = rag_path.read_text(encoding="utf-8").strip()
+        rag_json = _embed_json(rag_path.read_text(encoding="utf-8").strip())
         
     sample_json = "{}"
     sample_path = fixtures_dir / "sample-backlog.json"
     if sample_path.exists():
-        sample_json = sample_path.read_text(encoding="utf-8").strip()
+        sample_json = _embed_json(sample_path.read_text(encoding="utf-8").strip())
 
     html_content = (
         SIGNAL_HTML_TEMPLATE
@@ -3825,7 +3830,7 @@ def generate_html_viewer(graph: WorkGraph, output_path: str | Path | None = None
         atomic_write(output_path, html_content, overwrite=True)
     return html_content
 
-def serve_visualizer(graph: WorkGraph, port: int = 8080, open_browser: bool = True) -> None:
+def serve_visualizer(graph: WorkGraph, port: int = 8080, open_browser: bool = True, host: str = "127.0.0.1") -> None:
     """Start a lightweight HTTP server to visualize the graph interactively in the browser."""
     html_content = generate_html_viewer(graph).encode("utf-8")
     
@@ -3840,8 +3845,8 @@ def serve_visualizer(graph: WorkGraph, port: int = 8080, open_browser: bool = Tr
         def log_message(self, format: str, *args: Any) -> None:
             pass
 
-    with socketserver.TCPServer(("", port), GraphHandler) as httpd:
-        url = f"http://localhost:{port}/"
+    with socketserver.TCPServer((host, port), GraphHandler) as httpd:
+        url = f"http://{host}:{port}/"
         print(f"Serving SIGNAL Graph Backlog visualizer on {url} (Ctrl+C to stop)")
         if open_browser:
             webbrowser.open(url)
